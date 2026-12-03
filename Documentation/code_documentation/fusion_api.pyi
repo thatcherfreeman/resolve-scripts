@@ -4,7 +4,7 @@
 
 from typing import Any, Callable, overload
 
-# --- Fusion classes (66) ---
+# --- Fusion classes (70) ---
 
 class Object:
 	"""The root class of all objects in FusionScript"""
@@ -103,6 +103,56 @@ class ActionMode(Object):
 	def StartPosX(self) -> Any: ...
 	@property
 	def StartPosY(self) -> Any: ...
+
+class Parameter(Object):
+	def GetData(self, name: str = ...) -> (number | str | bool | table):
+		"""Get custom persistent data"""
+		...
+	@property
+	def ID(self) -> str:
+		"""ID of this Parameter"""
+		...
+	@property
+	def Metadata(self) -> Any:
+		"""Get or set metadata tables"""
+		...
+	@Metadata.setter
+	def Metadata(self, value: Any) -> None: ...
+	@property
+	def Name(self) -> str:
+		"""Friendly name of this Parameter"""
+		...
+	def SetData(self, name: str, value: (number | str | bool | table)) -> None:
+		"""Set custom persistent data"""
+		...
+	@property
+	def Value(self) -> type:
+		"""Value of this Parameter"""
+		...
+
+class Polyline(Parameter):
+	@property
+	def Closed(self) -> bool:
+		"""Whether the polyline is closed"""
+		...
+	@Closed.setter
+	def Closed(self, value: bool) -> None: ...
+	@property
+	def Value(self) -> dict:
+		"""The polyline in table form"""
+		...
+	@Value.setter
+	def Value(self, value: dict) -> None: ...
+
+class BSplinePolyline(Polyline):
+	@property
+	def Closed(self) -> bool:
+		"""Whether the B-spline is closed"""
+		...
+	@property
+	def Value(self) -> dict:
+		"""The B-spline's control points in table form"""
+		...
 
 class BezierSpline:
 	def AdjustKeyFrames(self, start: float, end: float, x: float, y: float, operation: str, pivotx: float = ..., pivoty: float = ...) -> None:
@@ -419,6 +469,10 @@ class Composition(Object):
 	def Export(self, filename: str) -> bool:
 		"""Exports the current composition to a file."""
 		...
+	@property
+	def Filename(self) -> str:
+		"""Returns the comp's full path and filename"""
+		...
 	def FindTool(self, name: str) -> Tool:
 		"""Finds first tool by name"""
 		...
@@ -477,6 +531,10 @@ class Composition(Object):
 		...
 	def MapPathSegments(self, path: str) -> dict:
 		"""Expands all path mappings in a multipath"""
+		...
+	@property
+	def Name(self) -> str:
+		"""Returns the comp's name"""
 		...
 	def NetRenderAbort(self) -> None: ...
 	def NetRenderEnd(self) -> None: ...
@@ -537,6 +595,10 @@ class Composition(Object):
 		"""Set preferences from a table of attributes"""
 		...
 	def SetReadOnly(self) -> None: ...
+	@property
+	def ShortName(self) -> str:
+		"""Returns the comp's name without extension"""
+		...
 	def ShowView(self) -> None: ...
 	def StartUndo(self, name: str) -> None:
 		"""Start an undo event"""
@@ -672,6 +734,17 @@ class FontList(List):
 		...
 	def Clear(self) -> None:
 		"""Empties the global font list"""
+		...
+	@overload
+	def CreateTextStyleFont(self, name: str = ..., style: str = ..., size: float = ...) -> TextStyleFont:
+		"""Creates a font description for measuring text"""
+		...
+	@overload
+	def CreateTextStyleFont(self, settings: dict) -> TextStyleFont:
+		"""Creates a font description for measuring text"""
+		...
+	def CreateTextStyleFontMetrics(self, font: TextStyleFont, direction: float = ...) -> TextStyleFontMetrics:
+		"""Creates font metrics for measuring text"""
 		...
 	def GetFontList(self) -> dict:
 		"""Returns all font files in the global font list"""
@@ -1228,6 +1301,9 @@ class GL3DViewer(GLViewer):
 	def FitSelected(self) -> None:
 		"""Fits this view to the selected object"""
 		...
+	def GetDefaultLights(self) -> tuple[str, str]:
+		"""Returns the lights used when lighting is on but the scene has none"""
+		...
 	def GetTransparency(self) -> str:
 		"""Returns string of transparency mode"""
 		...
@@ -1239,6 +1315,9 @@ class GL3DViewer(GLViewer):
 		...
 	def IsWireframeEnabled(self) -> bool:
 		"""Returns boolean state of wireframe mode"""
+		...
+	def SetDefaultLights(self, type_: str, texture: str = ...) -> None:
+		"""Chooses the lights used when lighting is on but the scene has none"""
 		...
 	def SetTransparency(self, mode: str = ...) -> None:
 		"""Sets transparency mode to zbuffer, sorted, or quicksort"""
@@ -1400,19 +1479,19 @@ class PlainInput(Link):
 		"""Return a table of all keyframe times for this input"""
 		...
 	def HideViewControls(self, hide: bool = ...) -> None:
-		"""Hides or shows the view controls for this input"""
+		"""Hides or shows the viewer controls for this input"""
 		...
 	def HideWindowControls(self, hide: bool = ...) -> None:
-		"""Hides or shows the window controls for this input"""
+		"""Hides or shows the inspector controls for this input"""
 		...
 	def SetExpression(self, expression: str = ...) -> None:
 		"""Sets a simple expression on this input"""
 		...
 	def ViewControlsVisible(self) -> bool:
-		"""Returns the visible state of the view controls for this input"""
+		"""Returns the visible state of the viewer controls for this input"""
 		...
 	def WindowControlsVisible(self) -> bool:
-		"""Returns the visible state of the window controls for this input"""
+		"""Returns the visible state of the inspector controls for this input"""
 		...
 
 class Preview(PlainInput):
@@ -1603,32 +1682,6 @@ class GLView(FuView):
 		...
 	def WipeEnable(self, enable: bool = ...) -> None:
 		"""Enables or disables the A/B wipe"""
-		...
-
-class Parameter(Object):
-	def GetData(self, name: str = ...) -> (number | str | bool | table):
-		"""Get custom persistent data"""
-		...
-	@property
-	def ID(self) -> str:
-		"""ID of this Parameter"""
-		...
-	@property
-	def Metadata(self) -> Any:
-		"""Get or set metadata tables"""
-		...
-	@Metadata.setter
-	def Metadata(self, value: Any) -> None: ...
-	@property
-	def Name(self) -> str:
-		"""Friendly name of this Parameter"""
-		...
-	def SetData(self, name: str, value: (number | str | bool | table)) -> None:
-		"""Set custom persistent data"""
-		...
-	@property
-	def Value(self) -> type:
-		"""Value of this Parameter"""
 		...
 
 class Gradient(Parameter):
@@ -1923,7 +1976,7 @@ class Operator(Object):
 	def SetData(self, name: str, value: (number | str | bool | table)) -> None:
 		"""Set custom persistent data"""
 		...
-	def SetInput(self, id: str, value: (number | str | Parameter), time: float) -> None:
+	def SetInput(self, id: str, value: (number | str | Parameter), time: float) -> bool:
 		"""Sets the value of an input at a given time"""
 		...
 	def ShowControlPage(self, name: str) -> None:
@@ -2282,6 +2335,161 @@ class TextPlus(SourceOperator):
 	@overload
 	def UpdateWordAnimation(self, style_table: dict = ...) -> None:
 		"""Rebuilds animated word styling from a HighlightStyle table"""
+		...
+
+class TextStyleFont(Object):
+	@property
+	def ColorPalette(self) -> float:
+		"""The colour font palette index"""
+		...
+	@property
+	def DoKerning(self) -> bool:
+		"""Whether kerning is applied (default true)"""
+		...
+	@property
+	def DoLigatures(self) -> float:
+		"""Ligature mode (0 = off, 1 = on)"""
+		...
+	@property
+	def Features(self) -> str:
+		"""The OpenType feature string"""
+		...
+	@property
+	def ManualKerning(self) -> dict:
+		"""Manual kerning offset"""
+		...
+	@property
+	def ManualPositioning(self) -> dict:
+		"""Manual positioning offset"""
+		...
+	def MetricsCompatibleWith(self, font: TextStyleFont) -> bool:
+		"""Returns whether two fonts have the same metrics"""
+		...
+	@property
+	def Monospaced(self) -> float:
+		"""How monospaced the spacing is, from 0 (proportional) to 1"""
+		...
+	@property
+	def Name(self) -> str:
+		"""The font family name"""
+		...
+	@property
+	def Orientation(self) -> float:
+		"""Glyph orientation for vertical text (0 = automatic)"""
+		...
+	def SetFeatures(self, features: str) -> None:
+		"""Sets the OpenType feature string"""
+		...
+	@property
+	def Size(self) -> float:
+		"""The font size, as in Text+ (default 0.1)"""
+		...
+	@property
+	def SplitLigatures(self) -> bool:
+		"""Whether ligatures are split into their characters"""
+		...
+	@property
+	def Strikeout(self) -> bool:
+		"""Whether the text is struck out"""
+		...
+	@property
+	def Style(self) -> str:
+		"""The font style name"""
+		...
+	@property
+	def StylisticSet(self) -> float:
+		"""The OpenType stylistic set to use (0 = none)"""
+		...
+	@property
+	def Underline(self) -> bool:
+		"""Whether the text is underlined"""
+		...
+	@property
+	def UnderlinePosition(self) -> float:
+		"""Underline position for vertical text (0 = automatic, 1 = left, 2 = right, 3 = below)"""
+		...
+	@property
+	def Valid(self) -> bool:
+		"""General purpose validity flag"""
+		...
+
+class TextStyleFontMetrics(Object):
+	def CalcCharacterWidth(self, advance: float) -> float:
+		"""Converts a FreeType advance to font units"""
+		...
+	@property
+	def CharWidthAverage(self) -> float:
+		"""Average character width, in font units"""
+		...
+	@property
+	def CharWidthSpace(self) -> float:
+		"""Width of a space, in font units"""
+		...
+	def CharacterCorners(self, char: float | str) -> dict:
+		"""Returns the bounding box of a character, in width-normalised units"""
+		...
+	def CharacterKerning(self, first: float | str, second: float | str) -> float:
+		"""Returns the kerning between two characters, in font units"""
+		...
+	def CharacterWidth(self, char: float | str) -> float:
+		"""Returns the advance width of a character, in font units"""
+		...
+	@property
+	def DoStrikeout(self) -> bool:
+		"""Whether strikeout is included in measurements"""
+		...
+	@property
+	def DoUnderline(self) -> bool:
+		"""Whether underlining is included in measurements"""
+		...
+	@property
+	def FontSize(self) -> float:
+		"""The font size, copied from the font. Multiply font units by this to get width-normalised units"""
+		...
+	def GetError(self) -> float:
+		"""Returns any error from loading the font"""
+		...
+	@property
+	def Scale(self) -> float:
+		"""FreeType units per font unit"""
+		...
+	@property
+	def StrikeoutOffset(self) -> float:
+		"""Strikeout offset above the baseline, in font units"""
+		...
+	@property
+	def StrikeoutThickness(self) -> float:
+		"""Strikeout thickness, in font units"""
+		...
+	@property
+	def TextAscent(self) -> float:
+		"""Ascent above the baseline, in font units"""
+		...
+	@property
+	def TextDescent(self) -> float:
+		"""Descent below the baseline, in font units"""
+		...
+	@property
+	def TextExternalLeading(self) -> float:
+		"""External leading (line gap), in font units"""
+		...
+	@property
+	def TextInternalLeading(self) -> float:
+		"""Internal leading, in font units"""
+		...
+	@property
+	def UnderlineOffsetH(self) -> float:
+		"""Underline offset below the baseline, in font units"""
+		...
+	@property
+	def UnderlineThickness(self) -> float:
+		"""Underline thickness, in font units"""
+		...
+	def WordCorners(self, text: str) -> dict:
+		"""Returns the bounding box of a string, in width-normalised units"""
+		...
+	def WordWidth(self, text: str, direction: float = ...) -> float:
+		"""Returns the width of a string, in width-normalised units"""
 		...
 
 class TimeRegion(List):

@@ -25,6 +25,8 @@ PhotoScaleMode: TypeAlias = float
 """One of the resolve.* constants: PHOTO_SCALE_ORIGINAL, PHOTO_SCALE_DIMENSIONS, PHOTO_SCALE_SHORT_SIDE, PHOTO_SCALE_LONG_SIDE, PHOTO_SCALE_PERCENT, PHOTO_SCALE_MEGAPIXELS"""
 PhotoResolutionUnit: TypeAlias = float
 """One of the resolve.* constants: PHOTO_RESOLUTION_UNIT_PPI, PHOTO_RESOLUTION_UNIT_PPCM"""
+FlatPass: TypeAlias = float
+"""One of the resolve.* constants: FLAT_PASS_OFF, FLAT_PASS_WITH_CLIP_SETTINGS, FLAT_PASS_ALWAYS_ON"""
 AudioSyncSettingKey: TypeAlias = float
 """One of the resolve.* constants: AUDIO_SYNC_MODE, AUDIO_SYNC_CHANNEL_NUMBER, AUDIO_SYNC_RETAIN_EMBEDDED_AUDIO, AUDIO_SYNC_RETAIN_VIDEO_METADATA"""
 AudioSyncMode: TypeAlias = float
@@ -237,6 +239,10 @@ ClipProperties = TypedDict('ClipProperties', {
 	'Video Codec': str,  # Video codec, e.g. 'H.264', 'Apple ProRes 422 HQ'
 }, total=False)
 
+class ClipPropertyOptions(TypedDict, total=False):
+	skipEmpty: SOPT(STYPE_BOOL)
+	"""Omit properties with empty values from the returned dict (default: False)"""
+
 class CloneStatus(TypedDict, total=False):
 	JobStatus: str
 	"""'Complete', 'Cloning', 'Cancelled', or 'Failed'. If no clone job has been started yet, this is 'Complete'"""
@@ -356,13 +362,13 @@ class CreateTimelineClipInfo(TypedDict, total=False):
 	recordFrame: float
 	"""Record frame position (optional)"""
 
-class DatabaseInfo(TypedDict, total=False):
-	DbType: str
-	"""'Disk' or 'PostgreSQL'"""
-	DbName: str
+class ProjectLibraryInfo(TypedDict, total=False):
+	ProjectLibraryType: str
+	"""'Local', 'Network' or 'Cloud'"""
+	ProjectLibraryName: str
 	"""Name"""
 	IpAddress: str
-	"""IP address of the PostgreSQL server, e.g. '127.0.0.1' (optional)"""
+	"""IP address of the Network server, e.g. '127.0.0.1' (optional)"""
 
 class DeblurOptions(TypedDict, total=False):
 	FileName: str
@@ -435,6 +441,8 @@ class ImportOptions(TypedDict, total=False):
 	"""Media Pool folders to search for source clips if importSourceClips is False"""
 	interlaceProcessing: bool
 	"""Enable interlace processing (AAF import only)"""
+	setProjectSettings: bool
+	"""Automatically set project settings to match the imported timeline (default: True)"""
 
 MarkInOutRange = TypedDict('MarkInOutRange', {
 	'in': int,  # Record frame relative to timeline start, e.g. 10
@@ -1074,6 +1082,8 @@ class RenderJobInfo(TypedDict, total=False):
 	"""Source timeline name"""
 	TargetDir: str
 	"""Output directory path"""
+	RemoteWorkstation: str
+	"""Hostname of the remote render system the job targets; '' = local render, '*' = any remote system, '?' = unknown system"""
 	IsExportVideo: bool | None
 	"""Video export enabled"""
 	IsExportAudio: bool | None
@@ -1102,6 +1112,12 @@ class RenderJobInfo(TypedDict, total=False):
 	"""Output file name(s)"""
 	RenderMode: str | None
 	"""'Single clip' or 'Individual clips'"""
+	RenderAtSourceResolution: bool | None
+	"""Render at source resolution enabled"""
+	DisableSizingAndBlankingOutput: bool | None
+	"""Sizing and blanking output disabled"""
+	FlatPass: FlatPass | None
+	"""Flat pass mode, resolve.FLAT_PASS_Off = 0, resolve.FLAT_PASS_WITH_CLIP_SETTINGS = 1, resolve.FLAT_PASS_ALWAYS_ON = 2"""
 	PresetName: str
 	"""Render preset name"""
 	VideoFormat: str | None
@@ -1230,6 +1246,12 @@ class RenderSettings(TypedDict, total=False):
 	"""Frame handles count >= 0 (ignored if UseFullExtents is True)"""
 	DataBurnIn: str
 	"""Data burn-in preset, e.g. 'Same as project', 'None'"""
+	RenderAtSourceResolution: bool
+	"""Render at source resolution (Individual clips render mode with video export only)"""
+	DisableSizingAndBlankingOutput: bool
+	"""Disable sizing and blanking output"""
+	FlatPass: int
+	"""resolve.FLAT_PASS_OFF, resolve.FLAT_PASS_WITH_CLIP_SETTINGS or resolve.FLAT_PASS_ALWAYS_ON"""
 
 class ResolutionInfo(TypedDict, total=False):
 	Width: int
@@ -1715,6 +1737,9 @@ class Resolve:
 	PHOTO_SCALE_MEGAPIXELS: PhotoScaleMode
 	PHOTO_RESOLUTION_UNIT_PPI: PhotoResolutionUnit
 	PHOTO_RESOLUTION_UNIT_PPCM: PhotoResolutionUnit
+	FLAT_PASS_OFF: FlatPass
+	FLAT_PASS_WITH_CLIP_SETTINGS: FlatPass
+	FLAT_PASS_ALWAYS_ON: FlatPass
 	AUDIO_SYNC_MODE: AudioSyncSettingKey
 	AUDIO_SYNC_CHANNEL_NUMBER: AudioSyncSettingKey
 	AUDIO_SYNC_RETAIN_EMBEDDED_AUDIO: AudioSyncSettingKey
@@ -2211,14 +2236,14 @@ class ProjectManager:
 	def DeleteFolder(self, folderName: str) -> bool:
 		"""Deletes the specified folder"""
 		...
-	def GetCurrentDatabase(self) -> DatabaseInfo:
-		"""Returns a dictionary (with keys 'DbType', 'DbName' and optional 'IpAddress') corresponding to the current database connection"""
+	def GetCurrentProjectLibrary(self) -> ProjectLibraryInfo:
+		"""Returns a dictionary (with keys 'ProjectLibraryType', 'ProjectLibraryName' and optional 'IpAddress') corresponding to the current project library connection"""
 		...
-	def GetDatabaseList(self) -> list[DatabaseInfo]:
-		"""Returns a list of dictionary items (with keys 'DbType', 'DbName' and optional 'IpAddress') corresponding to all the databases added to Resolve"""
+	def GetProjectLibraryList(self) -> list[ProjectLibraryInfo]:
+		"""Returns a list of dictionary items (with keys 'ProjectLibraryType', 'ProjectLibraryName' and optional 'IpAddress') corresponding to all the project libraries added to Resolve"""
 		...
-	def SetCurrentDatabase(self, dbInfo: DatabaseInfo) -> bool:
-		"""Switches current database connection to the database specified by the keys below, and closes any open project"""
+	def SetCurrentProjectLibrary(self, projectLibraryInfo: ProjectLibraryInfo) -> bool:
+		"""Switches current project library connection to the project library specified by the keys below, and closes any open project"""
 		...
 	def LoadCloudProject(self, cloudSettings: CloudSettings) -> Project | None:
 		"""Loads and returns a cloud project with the given cloud settings. Returns None if not found"""
@@ -2328,6 +2353,15 @@ class Project:
 	def DeleteRenderJob(self, jobId: str) -> bool:
 		"""Deletes render job for input job id"""
 		...
+	def SetRenderJobRemoteWorkstation(self, jobId: str, hostname: str) -> bool:
+		"""Sets the hostname of the remote system a render job should render on; \"*\" uses any available remote system, empty string renders locally"""
+		...
+	def GetRenderJobRemoteWorkstation(self, jobId: str) -> str:
+		"""Returns the hostname of the remote system a render job renders on; \"*\" means any available remote system, empty string means local, \"?\" means unknown system"""
+		...
+	def GetRemoteRenderingWorkstations(self) -> list[str]:
+		"""Returns the hostnames of systems available for remote rendering"""
+		...
 	def DeleteAllRenderJobs(self) -> bool:
 		"""Deletes all render jobs in the queue"""
 		...
@@ -2381,6 +2415,9 @@ class Project:
 		...
 	def SetCurrentRenderFormatAndCodec(self, format: str, codec: str) -> bool:
 		"""Sets given render format and render codec as options for rendering"""
+		...
+	def GetTimelineFromUniqueId(self, uniqueId: str) -> Timeline | None:
+		"""Returns the timeline whose Timeline:GetUniqueId() matches, or None"""
 		...
 	def GetCurrentRenderMode(self) -> int:
 		"""Returns the render mode: 0 - Individual clips, 1 - Single clip"""
@@ -2631,8 +2668,8 @@ class MediaPoolItem:
 	def ReplaceClipPreserveSubClip(self, filePath: str) -> bool:
 		"""Replaces the underlying asset and metadata preserving original sub clip extents."""
 		...
-	def GetClipProperty(self, propertyName: str | None = None) -> str | ClipProperties:
-		"""Returns the property value for the key 'propertyName'. If no argument, a dict of all clip properties is returned."""
+	def GetClipProperty(self, propertyName: str | None = None, options: ClipPropertyOptions | None = None) -> str | ClipProperties:
+		"""Returns the property value for the key 'propertyName'. If no argument, a dict of all clip properties is returned. If options 'skipEmpty' is true, properties with empty values are omitted from the returned dict."""
 		...
 	def SetClipProperty(self, propertyName: str, propertyValue: str) -> bool:
 		"""Sets the given property to propertyValue (string)."""
@@ -2711,6 +2748,9 @@ class Timeline:
 		...
 	def GetItemListInTrack(self, trackType: TrackType, index: int) -> list[TimelineItem]:
 		"""Returns a list of timeline items on specified track."""
+		...
+	def GetItemsByUniqueIds(self, uniqueIds: list[str]) -> list[TimelineItem | None]:
+		"""Returns a list of items from any track whose GetUniqueId() matches each id, in the same order, or None where there is no match"""
 		...
 	def GetSelectedClips(self) -> list[TimelineItem]:
 		"""Returns the currently selected timeline items"""
@@ -2919,11 +2959,17 @@ class TimelineItem:
 	def GetEnd(self, subframePrecision = False) -> float:
 		"""Returns the end frame position on the timeline. Returns fractional frames if subframe_precision is True"""
 		...
+	def SetStart(self, startFrame: float, subframePrecision = False, updateLinkedItems = True) -> bool:
+		"""Trims or extends the item's start to the given timeline frame. Extending over adjacent items overwrites them. Accepts fractional frames if subframePrecision is True, otherwise the start changes by whole frames only. If updateLinkedItems is True, linked items are also adjusted."""
+		...
+	def SetEnd(self, endFrame: float, subframePrecision = False, updateLinkedItems = True) -> bool:
+		"""Trims or extends the item's end to the given timeline frame. Extending over adjacent items overwrites them. Accepts fractional frames if subframePrecision is True, otherwise the end changes by whole frames only. If updateLinkedItems is True, linked items are also adjusted."""
+		...
 	def GetSourceStartFrame(self) -> int:
 		"""Returns the start frame position of the media pool clip in the timeline clip"""
 		...
 	def GetSourceEndFrame(self) -> int:
-		"""Returns the end frame position of the media pool clip in the timeline clip"""
+		"""Returns the source frame after the last one the timeline clip uses, in the media pool clip frame rate"""
 		...
 	def GetSourceStartTime(self) -> float:
 		"""Returns the start time position of the media pool clip in the timeline clip"""
@@ -2935,16 +2981,16 @@ class TimelineItem:
 		"""Returns the item duration. Returns fractional frames if subframe_precision is True"""
 		...
 	def GetLeftOffset(self, subframePrecision = False) -> float:
-		"""Returns the maximum extension by frame for clip from left side. Returns fractional frames if subframe_precision is True"""
+		"""Returns the maximum extension by frame for clip from left side. Returns fractional frames if subframe_precision is True. Only supported for media-backed items; use GetStart/GetEnd for other items"""
 		...
 	def GetRightOffset(self, subframePrecision = False) -> float:
-		"""Returns the maximum extension by frame for clip from right side. Returns fractional frames if subframe_precision is True"""
+		"""Returns the maximum extension by frame for clip from right side. Returns fractional frames if subframe_precision is True. Only supported for media-backed items; use GetStart/GetEnd for other items"""
 		...
 	def SetLeftOffset(self, offset: float, subframePrecision = False, updateLinkedItems = True) -> bool:
-		"""Sets the clip's left (start) edit point to have the given offset (in frames) available. If subframePrecision is True, fractional offsets are allowed for audio clips when the 'Align audio edits to frame boundaries' preference is off. Otherwise, the offset is aligned to whole frames. If updateLinkedItems is True, linked items are also adjusted."""
+		"""Sets the clip's left (start) edit point to have the given offset (in frames) available. If subframePrecision is True, fractional offsets are allowed for audio clips when the 'Align audio edits to frame boundaries' preference is off. Otherwise, the offset is aligned to whole frames. If updateLinkedItems is True, linked items are also adjusted. Only supported for media-backed items; use SetStart/SetEnd to resize other items."""
 		...
 	def SetRightOffset(self, offset: float, subframePrecision = False, updateLinkedItems = True) -> bool:
-		"""Sets the clip's right (end) edit point to have the given offset (in frames) available. If subframePrecision is True, fractional offsets are allowed for audio clips when the 'Align audio edits to frame boundaries' preference is off. Otherwise, the offset is aligned to whole frames. If updateLinkedItems is True, linked items are also adjusted."""
+		"""Sets the clip's right (end) edit point to have the given offset (in frames) available. If subframePrecision is True, fractional offsets are allowed for audio clips when the 'Align audio edits to frame boundaries' preference is off. Otherwise, the offset is aligned to whole frames. If updateLinkedItems is True, linked items are also adjusted. Only supported for media-backed items; use SetStart/SetEnd to resize other items."""
 		...
 	def GetFusionCompCount(self) -> int:
 		"""Returns number of Fusion compositions associated with the timeline item"""
@@ -3101,6 +3147,9 @@ class TimelineItem:
 		...
 	def FinalizeTake(self) -> bool:
 		"""Finalizes take selection"""
+		...
+	def DecomposeInPlace(self, decomposeLinkedItems = False) -> bool:
+		"""Decomposes a compound clip in place, replacing it with its underlying clips. Optionally also decomposes its linked items."""
 		...
 	def CopyGrades(self, tgtTimelineItems: list[TimelineItem]) -> bool:
 		"""Copies the current node stack layer grade to the same layer for each item in tgtTimelineItems."""
@@ -3278,6 +3327,9 @@ class Folder:
 	"""A media pool folder: its clips, its subfolders and their analysis."""
 	def GetName(self) -> str:
 		"""Returns the media folder name"""
+		...
+	def SetName(self, name: str) -> bool:
+		"""Sets the media pool folder name if name (string) is valid and the folder is not locked."""
 		...
 	def GetParentFolder(self) -> Folder:
 		"""Returns the Folder object containing this folder, or None for the root folder."""
@@ -3639,7 +3691,5 @@ class PhotoAlbumItem:
 
 class Fusion: ...
 class FusionComp: ...
-class STYPE_BOOL: ...
-class STYPE_STR: ...
 
 def scriptapp(app: str) -> Resolve: ...
